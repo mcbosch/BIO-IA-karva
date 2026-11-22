@@ -8,6 +8,7 @@ from utils import *
 from gepkarva import gen, Cromosoma
 from dataprocessor import datos_test_train
 from sklearn.linear_model import LinearRegression
+from sklearn.metrics import r2_score
 
 import numpy as np
 import pandas as pd
@@ -46,18 +47,32 @@ def best_pobl(poblacion, train, validation=None, p=20):
     X, y = train
     for c in poblacion:
         Xc = c.evaluar(X)
-        datos = np.c_[X, Xc]
-        regresion = LinearRegression().fit(datos, y)
-        if validation == None:
-            scores.append(regresion.score(datos, y))
-        else:
-            Xval, yval = validation
-            Xc = c.evaluar(Xval)
-            datos = np.c_[Xval, Xc]  
-            scores.append(regresion.score(datos, yval))    
+        datos = Xc # Solo utilizamos las variables aprendidas
+        try:
+            with np.errstate(all="ignore"):
+                regresion = LinearRegression().fit(datos, y)
+                if validation is None:
+                    pred = regresion.predict(datos)
+                    y_ref = y
+                else:
+                    Xval, yval = validation
+                    pred = regresion.predict(c.evaluar(Xval))
+                    y_ref = yval
+            # Regresion degenerada (columnas colineales/saturadas): peor score
+            if not np.all(np.isfinite(pred)):
+                s = -np.inf
+            else:
+                s = r2_score(y_ref, pred)
+                if not np.isfinite(s):
+                    s = -np.inf
+        except (ValueError, np.linalg.LinAlgError):
+            s = -np.inf
+        scores.append(s)
 
-    px = np.percentile(scores, p)
-    i = np.argmax(scores)
+    # percentil solo sobre scores finitos (np.percentile con -inf da nan)
+    finitos = [s for s in scores if np.isfinite(s)]
+    px = np.percentile(finitos, p) if finitos else -np.inf
+    i = int(np.argmax(scores))
     return poblacion[i], scores[i], scores, px
 
 def test_cromosoma(c, regresion, test):
@@ -214,11 +229,11 @@ def ejecutar_experimento(setup, name_exp, data, rng,
         # Evaluamos en test
         Xtr, ytr = train
         Xc = mejor_cromosoma.evaluar(Xtr)
-        X = np.c_[Xtr, Xc]
+        X = Xc # Aproximamos solo con atributos aprendidos
         regresion = LinearRegression().fit(X, ytr)
         Xte, yte = test
         Xte_c = mejor_cromosoma.evaluar(Xte)
-        X2 = np.c_[Xte, Xte_c]
+        X2 = Xte_c # Aproximamos solo con atributos aprendidos
         resultados['score_te'] = regresion.score(X2, yte)
 
         añadir_fila(name_exp + '.csv', 
@@ -230,9 +245,10 @@ def ejecutar_experimento(setup, name_exp, data, rng,
 if __name__ == '__main__':
 
     # ====== SETUP ==============
-    ruta_experimentos = 'experimentos_setups/push_overparam/' # Definir carpeta que queremos ejecutar
+    ruta_experimentos = 'experimentos_setups/regresor1/' # Definir carpeta que queremos ejecutar
     folder = ruta_experimentos.split('/')[1]
     EXPERIMENTOS = load_experimentos(ruta_experimentos)
+    # EXPERIMENTOS.pop(0)
 
     n_exp = 0
     seed = 123981
@@ -242,13 +258,25 @@ if __name__ == '__main__':
 
     proporcion = 0.2
     samples = 5
+     # Ejecutamos para diabetes
+    eliminar_datos_antiguos(f'experimentos/Diabetes/{folder}/')
+    eliminar_datos_antiguos(f'experimentos/California/{folder}/')
 
     for setup in EXPERIMENTOS:
 
         n_samples = setup['n_samples']
         validation = setup.get('validation',0)
+        guardar_data = setup.get('save_data',False)
+        name_exp = setup.get('name', n_exp)
+        elite = setup.get('elite', False)
+        # print(guardar_data)
+
+        if guardar_data:
+            os.makedirs(f'experimentos/Diabetes/{folder}/{name_exp}/data/', exist_ok=True)
+            os.makedirs(f'experimentos/California/{folder}/{name_exp}/data/', exist_ok=True)
+            
         DIABETES, CALIFORNIA = [], []
-        for _ in range(n_samples):
+        for sample in range(n_samples):
             if validation > 0:
                 dfD_train, dfD_test, dfD_Val = datos_test_train(dfDiabetes, 
                                                     test_size=proporcion,
@@ -267,6 +295,16 @@ if __name__ == '__main__':
 
                 X_Cval = dfC_Val[colsC[:-1]].to_numpy()
                 y_Cval = dfC_Val[colsC[-1]].to_numpy()
+                if guardar_data:
+                    name_dataD = f'experimentos/Diabetes/{folder}/{name_exp}/data/sample_{sample}'
+                    dfD_train.to_csv(name_dataD + 'train.csv', index=False)
+                    dfD_test.to_csv(name_dataD + 'test.csv', index=False)
+                    dfD_Val.to_csv(name_dataD + 'tval.csv', index=False)
+
+                    name_dataC = f'experimentos/California/{folder}/{name_exp}/data/sample_{sample}'
+                    dfC_train.to_csv(name_dataC + 'train.csv', index=False)
+                    dfC_test.to_csv(name_dataC + 'test.csv', index=False)
+                    dfC_Val.to_csv(name_dataC + 'tval.csv', index=False)
             else:
                 dfD_train, dfD_test = datos_test_train(dfDiabetes, 
                                                         test_size=proporcion,
@@ -277,6 +315,14 @@ if __name__ == '__main__':
                                                         rng=rng)
                 colsD = dfDiabetes.columns
                 colsC = dfCalifornia.columns
+                if guardar_data:
+                    name_dataD = f'experimentos/Diabetes/{folder}/{name_exp}/data/sample_{sample}'
+                    dfD_train.to_csv(name_dataD + 'train.csv', index=False)
+                    dfD_test.to_csv(name_dataD + 'test.csv', index=False)
+
+                    name_dataC = f'experimentos/California/{folder}/{name_exp}/data/sample_{sample}'
+                    dfC_train.to_csv(name_dataC + 'train.csv', index=False)
+                    dfC_test.to_csv(name_dataC + 'test.csv', index=False)
                 
             X_Dtr = dfD_train[colsD[:-1]].to_numpy()
             y_Dtr = dfD_train[colsD[-1]].to_numpy()
@@ -293,10 +339,8 @@ if __name__ == '__main__':
             DIABETES.append(D)
             CALIFORNIA.append(C)
 
-        name_exp = setup.get('name', n_exp)
-        elite = setup.get('elite', False)
-        # Ejecutamos para diabetes
-        eliminar_datos_antiguos(f'experimentos/Diabetes/{folder}/{name_exp}/')
+
+
         ejecutar_experimento(
                 setup,
                 f'experimentos/Diabetes/{folder}/{name_exp}/{name_exp}',
@@ -304,8 +348,7 @@ if __name__ == '__main__':
                 rng,
                 elite=elite
             )
-        # Ejecutamos para california
-        eliminar_datos_antiguos(f'experimentos/California/{folder}/{name_exp}/')
+
         ejecutar_experimento(
                 setup,
                 f'experimentos/California/{folder}/{name_exp}/{name_exp}',

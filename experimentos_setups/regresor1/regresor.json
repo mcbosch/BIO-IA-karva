@@ -1,0 +1,10 @@
+{
+  "n_samples": 5,
+  "n_attr": 1,
+  "h": 20,
+  "n_pobl": 200,
+  "n_gener": 300,
+  "elite": true,
+  "name": "regresor",
+  "save_data": true
+}

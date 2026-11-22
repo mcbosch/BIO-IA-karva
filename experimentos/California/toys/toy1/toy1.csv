@@ -1,3 +1,3 @@
-sample,generacion,score_tr_base,score_te_base,score_tr,score_te,cromosoma
-0,0,0.6078490685182267,0.5953527474593904,0.6545056039728889,0.595074908250562,experimentos/California/toys/toy1/toy1/Cromosomas/C0
-1,0,0.6042570570743924,0.6129044714313434,0.6448409728048938,0.6425427993403087,experimentos/California/toys/toy1/toy1/Cromosomas/C1
+sample,generacion,score_tr_base,score_te_base,score_val_base,score_tr,score_te,cromosoma
+0,8,0.606998078351926,0.6028645962905856,0,0.47457164277882535,0.08456981348456916,experimentos/California/toys/toy1/toy1/Cromosomas/C0
+1,9,0.6091636990986317,0.5938050043167626,0,0.48342868967339425,0.4628307223865953,experimentos/California/toys/toy1/toy1/Cromosomas/C1

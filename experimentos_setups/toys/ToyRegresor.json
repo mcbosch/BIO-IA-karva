@@ -1,0 +1,10 @@
+{
+  "n_samples": 1,
+  "n_attr": 1,
+  "h": 5,
+  "n_pobl": 10,
+  "n_gener": 10,
+  "elite": true,
+  "name": "ToyRegresor",
+  "save_data": true
+}

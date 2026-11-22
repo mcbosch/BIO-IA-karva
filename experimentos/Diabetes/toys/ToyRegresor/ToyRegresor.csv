@@ -1,0 +1,2 @@
+sample,generacion,score_tr_base,score_te_base,score_val_base,score_tr,score_te,cromosoma
+0,3,0.5329089596310098,0.43522256283144267,0,0.363775302567246,0.045278676790233896,experimentos/Diabetes/toys/ToyRegresor/ToyRegresor/Cromosomas/C0
