@@ -270,7 +270,12 @@ class Cromosoma:
     def aleatorio(self, rng):
         for g in self.sec_genes:
             _ = g.aleatorio(rng)
-        
+
+    def regenerar_lineales(self, rng):
+        for g in self.sec_genes:
+            if g.es_lineal():
+                _ = g.aleatorio(rng)
+                
     def evaluar(self, Z):
         return np.column_stack([g.evaluar(Z) for g in self.sec_genes])
 

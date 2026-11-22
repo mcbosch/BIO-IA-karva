@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-def datos_test_train(df, test_size, rng):
+def datos_test_train(df, test_size, rng, val_size = 0):
     r"""
     Esta función procesa los datos y crea dos conjuntos:
     uno de entrenamiento, data_train, y otro de prueba, data_test.
@@ -21,7 +21,9 @@ def datos_test_train(df, test_size, rng):
         - data_train, data_test : pd.DataFrame
     """
     msg =  "The test size must be a number between 0 and 1"
+    msg2 =  "The validation size must be a number between 0 and 1"
     assert 0 < test_size < 1, msg
+    assert 0 <= val_size < 1, msg2
     
     # Read the data    
     df = pd.read_csv(df) if isinstance(df, str) else df.copy()
@@ -33,7 +35,13 @@ def datos_test_train(df, test_size, rng):
 
     # Define test_size and samples
     n = int(N * test_size)
-    data_train = df.iloc[np.arange(N-n)].reset_index(drop=True)
-    data_test =  df.iloc[np.arange(N-n, N)].reset_index(drop=True)
-
-    return data_train, data_test
+    n_val =  int(N * val_size)
+    if val_size == 0:
+        data_train = df.iloc[np.arange(N-n)].reset_index(drop=True)
+        data_test =  df.iloc[np.arange(N-n, N)].reset_index(drop=True)
+        return data_train, data_test
+    else:
+        data_train = df.iloc[np.arange(N-n-n_val)].reset_index(drop=True)
+        data_val = df.iloc[np.arange(N-n-n_val, N-n)].reset_index(drop=True)
+        data_test =  df.iloc[np.arange(N-n, N)].reset_index(drop=True)
+        return data_train, data_test, data_val

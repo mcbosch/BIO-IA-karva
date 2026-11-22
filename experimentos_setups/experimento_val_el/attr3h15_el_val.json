@@ -1,0 +1,10 @@
+{
+  "n_samples": 5,
+  "n_attr": 2,
+  "h": 15,
+  "n_pobl": 100,
+  "elite": true,
+  "validation": 0.1,
+  "n_gener": 400,
+  "name": "attr3h15_el_val"
+}

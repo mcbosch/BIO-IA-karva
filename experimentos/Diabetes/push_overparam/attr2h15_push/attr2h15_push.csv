@@ -1,0 +1,6 @@
+sample,generacion,score_tr_base,score_te_base,score_val_base,score_tr,score_te,cromosoma
+0,48,0.5272574530867529,0.46414166542104207,0,0.5588166592574447,0.4638160413323803,experimentos/Diabetes/push_overparam/attr2h15_push/attr2h15_push/Cromosomas/C0
+1,230,0.5333450266980242,0.4253416005197791,0,0.5620706465359119,0.42503542560350693,experimentos/Diabetes/push_overparam/attr2h15_push/attr2h15_push/Cromosomas/C1
+2,252,0.5203016276052848,0.5024542628063892,0,0.5508646141961939,0.5023390642530549,experimentos/Diabetes/push_overparam/attr2h15_push/attr2h15_push/Cromosomas/C2
+3,154,0.5507967271015044,0.3408490886889507,0,0.5830280085105499,0.3463098588506619,experimentos/Diabetes/push_overparam/attr2h15_push/attr2h15_push/Cromosomas/C3
+4,103,0.5305283204954573,0.4409816727395969,0,0.5633343486973473,0.44536773463351575,experimentos/Diabetes/push_overparam/attr2h15_push/attr2h15_push/Cromosomas/C4

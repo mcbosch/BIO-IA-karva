@@ -1,0 +1,3 @@
+sample,generacion,score_tr_base,score_te_base,score_tr,score_te,cromosoma
+0,223,0.5329089596310098,0.43522256283144267,0.5610997089890319,0.3997212101456098,experimentos/Diabetes/experimento_elite/attr2h15_elite/attr2h15_elite/Cromosomas/C0
+1,100,0.5106926047392648,0.5025365160191677,0.5425298870023404,0.48720061535185377,experimentos/Diabetes/experimento_elite/attr2h15_elite/attr2h15_elite/Cromosomas/C1

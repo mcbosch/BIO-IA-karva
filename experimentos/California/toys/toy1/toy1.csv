@@ -1,0 +1,3 @@
+sample,generacion,score_tr_base,score_te_base,score_tr,score_te,cromosoma
+0,0,0.6078490685182267,0.5953527474593904,0.6545056039728889,0.595074908250562,experimentos/California/toys/toy1/toy1/Cromosomas/C0
+1,0,0.6042570570743924,0.6129044714313434,0.6448409728048938,0.6425427993403087,experimentos/California/toys/toy1/toy1/Cromosomas/C1

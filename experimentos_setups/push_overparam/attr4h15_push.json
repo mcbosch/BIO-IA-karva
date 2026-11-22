@@ -1,0 +1,9 @@
+{
+  "n_samples": 5,
+  "n_attr": 4,
+  "h": 15,
+  "n_pobl": 100,
+  "elite": true,
+  "n_gener": 300,
+  "name": "attr4h15_push"
+}

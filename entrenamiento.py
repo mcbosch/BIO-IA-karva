@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import csv
+import shutil
 
 from utils import *
 from gepkarva import gen, Cromosoma
@@ -21,7 +22,13 @@ def añadir_fila(ruta, fila, cabecera=None):
             w.writerow(cabecera)
         w.writerow(fila)
 
-def best_pobl(poblacion, train, p=90):
+def eliminar_datos_antiguos(ruta):
+    """Elimina la carpeta `ruta` (csv y cromosomas de una ejecución anterior)
+    si existe, para que un experimento repetido no acumule resultados."""
+    if os.path.isdir(ruta):
+        shutil.rmtree(ruta)
+
+def best_pobl(poblacion, train, validation=None, p=20):
     r"""
     Parametros
     ----------
@@ -41,11 +48,17 @@ def best_pobl(poblacion, train, p=90):
         Xc = c.evaluar(X)
         datos = np.c_[X, Xc]
         regresion = LinearRegression().fit(datos, y)
-        scores.append(regresion.score(datos, y))
+        if validation == None:
+            scores.append(regresion.score(datos, y))
+        else:
+            Xval, yval = validation
+            Xc = c.evaluar(Xval)
+            datos = np.c_[Xval, Xc]  
+            scores.append(regresion.score(datos, yval))    
 
     px = np.percentile(scores, p)
     i = np.argmax(scores)
-    return poblacion[i], scores[i], px
+    return poblacion[i], scores[i], scores, px
 
 def test_cromosoma(c, regresion, test):
     X, y = test
@@ -53,7 +66,8 @@ def test_cromosoma(c, regresion, test):
     return regresion.score(datos, y)
 
 
-def ejecutar_experimento(setup, name_exp, data, rng):
+def ejecutar_experimento(setup, name_exp, data, rng,
+                         elite=False):
     r"""
     Cada experimento se ejecuta con los dos datasets. Para un experimento
     debemos 
@@ -77,28 +91,41 @@ def ejecutar_experimento(setup, name_exp, data, rng):
     p_trans_r = setup.get('p_trans_r', 
                           p_trans_r) # Transposicion de raiz
 
-    train0, _ = data[0]
+    validation = False
+    if len(data[0]) == 3:
+        validation =True
+        train0, _, _ = data[0]
+    else:
+        train0, _ = data[0]
+
     n_vars = train0[0].shape[1]
     
     c_plantilla = Cromosoma(n_vars=n_vars, h=h, n_gen=n_attr)
     
-    mejor_cromosoma = None
-    mejor_score = 0
+
 
     for sample in range(n_samples):
-
+        mejor_cromosoma = None
+        mejor_score = 0
         resultados = {'sample': sample, 
                       'generacion': 0, 
                       'score_tr_base': 0,
                       'score_te_base': 0,
+                      'score_val_base': 0,
                       'score_tr': None, 
                       'score_te': None,
                       'cromosoma': None,}
-        
-        train, test = data[sample]
+
+        if validation:
+            train, test, val = data[sample]
+        else:
+            train, test = data[sample]
+
         regresion_base = LinearRegression().fit(train[0], train[1])
         resultados['score_tr_base'] = regresion_base.score(train[0], train[1])
         resultados['score_te_base'] = regresion_base.score(test[0], test[1])
+        if validation:
+            resultados['score_val_base'] = regresion_base.score(val[0], val[1])
 
         poblacion0 = []
         for _ in range(n_pobl):
@@ -106,12 +133,18 @@ def ejecutar_experimento(setup, name_exp, data, rng):
             c.aleatorio(rng)
             poblacion0.append(c)
 
-        c_best, score, px = best_pobl(poblacion0, train)
+        c_best, score, scores_best, px = best_pobl(poblacion0, train)
         if score >= mejor_score:
             mejor_cromosoma = c_best
             mejor_score = score
 
-        for generacion in range(1, n_gener):
+        if elite:
+            for i in range(len(poblacion0)):
+                if scores_best[i] >= px:
+                    poblacion0[i].aleatorio(rng)
+
+        generacion = 1
+        while generacion < n_gener and len(poblacion0)>1:
             # Aplicamos operaciones genéticas sin competicion y
             # de manera aleatoria y sin elitismo
 
@@ -150,11 +183,27 @@ def ejecutar_experimento(setup, name_exp, data, rng):
                 g = rng.integers(0,c_plantilla.n_gen)
                 mutacion(poblacion0[j].sec_genes[g], p_mut, rng)
 
-            c_gener, score_gener, _ = best_pobl(poblacion0, train)
+            # Regenerar lineales
+            for c in poblacion0:
+                c.regenerar_lineales(rng)
+
+            if validation:
+                c_gener, score_gener, scores_best, px = best_pobl(poblacion0, 
+                                                                  train,
+                                                                  val)
+            else:
+                c_gener, score_gener, scores_best, px = best_pobl(poblacion0, 
+                                                                  train)               
             if score_gener > mejor_score:
                 mejor_cromosoma = c_gener
                 mejor_score = score_gener
                 resultados['generacion'] = generacion
+            
+            if elite:
+                for i in range(len(poblacion0)):
+                    if scores_best[i] >= px:
+                        poblacion0[i].aleatorio(rng)
+            generacion +=1
         
         resultados['score_tr'] = mejor_score
         # guardamos_el_mejor_cromosoma
@@ -167,8 +216,10 @@ def ejecutar_experimento(setup, name_exp, data, rng):
         Xc = mejor_cromosoma.evaluar(Xtr)
         X = np.c_[Xtr, Xc]
         regresion = LinearRegression().fit(X, ytr)
-        score_test = test_cromosoma(mejor_cromosoma, regresion, test)
-        resultados['score_te'] = score_test
+        Xte, yte = test
+        Xte_c = mejor_cromosoma.evaluar(Xte)
+        X2 = np.c_[Xte, Xte_c]
+        resultados['score_te'] = regresion.score(X2, yte)
 
         añadir_fila(name_exp + '.csv', 
                     list(resultados.values()),
@@ -179,7 +230,8 @@ def ejecutar_experimento(setup, name_exp, data, rng):
 if __name__ == '__main__':
 
     # ====== SETUP ==============
-    ruta_experimentos = 'experimentos_setups/experimento1/' # Definir carpeta que queremos ejecutar
+    ruta_experimentos = 'experimentos_setups/push_overparam/' # Definir carpeta que queremos ejecutar
+    folder = ruta_experimentos.split('/')[1]
     EXPERIMENTOS = load_experimentos(ruta_experimentos)
 
     n_exp = 0
@@ -194,44 +246,71 @@ if __name__ == '__main__':
     for setup in EXPERIMENTOS:
 
         n_samples = setup['n_samples']
+        validation = setup.get('validation',0)
         DIABETES, CALIFORNIA = [], []
         for _ in range(n_samples):
-            dfD_train, dfD_test = datos_test_train(dfDiabetes, 
-                                                   test_size=proporcion,
-                                                   rng = rng)
-            dfC_train, dfC_test = datos_test_train(dfCalifornia, 
-                                                   test_size=proporcion,
-                                                   rng=rng)
+            if validation > 0:
+                dfD_train, dfD_test, dfD_Val = datos_test_train(dfDiabetes, 
+                                                    test_size=proporcion,
+                                                    rng = rng,
+                                                    val_size=validation)
+                
+                dfC_train, dfC_test, dfC_Val = datos_test_train(dfCalifornia, 
+                                                    test_size=proporcion,
+                                                    rng=rng,
+                                                    val_size=validation)
 
-            colsD = dfDiabetes.columns
+                colsD = dfDiabetes.columns
+                colsC = dfCalifornia.columns
+                X_Dval = dfD_Val[colsD[:-1]].to_numpy()
+                y_Dval = dfD_Val[colsD[-1]].to_numpy()
+
+                X_Cval = dfC_Val[colsC[:-1]].to_numpy()
+                y_Cval = dfC_Val[colsC[-1]].to_numpy()
+            else:
+                dfD_train, dfD_test = datos_test_train(dfDiabetes, 
+                                                        test_size=proporcion,
+                                                        rng = rng)
+                                
+                dfC_train, dfC_test = datos_test_train(dfCalifornia, 
+                                                        test_size=proporcion,
+                                                        rng=rng)
+                colsD = dfDiabetes.columns
+                colsC = dfCalifornia.columns
+                
             X_Dtr = dfD_train[colsD[:-1]].to_numpy()
             y_Dtr = dfD_train[colsD[-1]].to_numpy()
             X_Dte = dfD_test[colsD[:-1]].to_numpy()
             y_Dte = dfD_test[colsD[-1]].to_numpy()
-
-            colsC = dfCalifornia.columns
+            
             X_Ctr = dfC_train[colsC[:-1]].to_numpy()
             y_Ctr = dfC_train[colsC[-1]].to_numpy()
             X_Cte = dfC_test[colsC[:-1]].to_numpy()
             y_Cte = dfC_test[colsC[-1]].to_numpy()
 
-            DIABETES.append(((X_Dtr, y_Dtr), (X_Dte, y_Dte)))
-            CALIFORNIA.append(((X_Ctr, y_Ctr), (X_Cte, y_Cte)))
-
+            D = ((X_Dtr, y_Dtr), (X_Dte, y_Dte), (X_Dval, y_Dval)) if validation>0 else ((X_Dtr, y_Dtr), (X_Dte, y_Dte))
+            C = ((X_Ctr, y_Ctr), (X_Cte, y_Cte), (X_Cval, y_Cval)) if validation>0 else ((X_Ctr, y_Ctr), (X_Cte, y_Cte))
+            DIABETES.append(D)
+            CALIFORNIA.append(C)
 
         name_exp = setup.get('name', n_exp)
+        elite = setup.get('elite', False)
         # Ejecutamos para diabetes
+        eliminar_datos_antiguos(f'experimentos/Diabetes/{folder}/{name_exp}/')
         ejecutar_experimento(
                 setup,
-                f'experimentos/Diabetes/{name_exp}/{name_exp}',
+                f'experimentos/Diabetes/{folder}/{name_exp}/{name_exp}',
                 DIABETES,
                 rng,
+                elite=elite
             )
         # Ejecutamos para california
+        eliminar_datos_antiguos(f'experimentos/California/{folder}/{name_exp}/')
         ejecutar_experimento(
                 setup,
-                f'experimentos/California/{name_exp}/{name_exp}',
+                f'experimentos/California/{folder}/{name_exp}/{name_exp}',
                 CALIFORNIA,
                 rng,
+                elite=elite
             )
         n_exp += 1
