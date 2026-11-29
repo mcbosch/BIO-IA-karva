@@ -1,0 +1,6 @@
+sample,generacion,score_tr_base,score_te_base,score_val_base,score_tr,score_te,cromosoma
+0,63,0.6078187424167486,0.5993845738435966,0,0.5744489253832805,0.5699378831846269,experimentos/California/just_cromosomes/regresor2/regresor2/Cromosomas/C0
+1,80,0.6086781359259991,0.5961555535774196,0,0.593858967646748,0.5844961119637428,experimentos/California/just_cromosomes/regresor2/regresor2/Cromosomas/C1
+2,38,0.6080980062928842,0.5945130895233862,0,0.5702985101362061,0.5871346707180248,experimentos/California/just_cromosomes/regresor2/regresor2/Cromosomas/C2
+3,34,0.6082387045276967,0.597932929987544,0,0.5835516100546232,0.5666779995531332,experimentos/California/just_cromosomes/regresor2/regresor2/Cromosomas/C3
+4,15,0.6049815562593761,0.6108008857640103,0,0.5925534681407316,0.6058345104510812,experimentos/California/just_cromosomes/regresor2/regresor2/Cromosomas/C4

@@ -1,0 +1,143 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+
+\title{Exploración de atributos mediante IA de inspiración biológica}
+\author{Melcion Ciudad}
+\date{November 2026}
+
+\usepackage[left=2.5cm,
+            right=2.5cm,
+            top=1.5cm,
+            down=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{amsmath}
+\usepackage{caption}
+\captionsetup{font=small}
+
+\begin{document}
+
+\maketitle
+
+\section{Introducción}
+
+Un problema muy importante en el mundo de la estadística y la ciencia es la capacidad de describir un atributo mediante otros. Es decir, intentar describir una variable $Y$ mediante otro conjunto de variables $(X_1,\ldots, X_n)$, y construir una función $(X_1,\ldots,X_n)\mapsto Y$. De esta manera podemos predecir valores de $Y$ conociendo los de $X_i$. Sin embargo, surgen muchas limitaciones, las variables que podemos leer son finitas y llenas de ruido, y muchas veces no capturan bien la relación $X_i\sim Y$. 
+
+Por todo esto, estudiaremos cómo podemos construir nuevos atributos que codifiquen mejor esta relaciones que muchas veces cuesta de aprender. No estamos tan interesados ni en el análisis de datos, ni en construir el mejor modelo para esta tarea, sino, como podemos aprender nuevos atributos que codifiquen mejor la regresión. 
+
+En nuestro caso trabajaremos con dos datasets, uno que intenta predecir el índice glucémico en sangre de un diabético y otro que intenta predecir el precio de la vivienda de un barrio de California. No entraremos en un análisis de estos datos, por todo lo mencionado. En este experimento hemos definido una manera de aprender nuevos atributos que són mucho más robustos que las variables $X_i$, lo veremos más adelante. 
+
+\section{Codificación}
+
+Lo más importante en un problema de IA de inspiración biológica es entender que queremos solucionar, para definir que es una solución y poderla codificar. Ya hemos mencionado, que buscamos aprender, nuevos atributos. Por lo tanto, soluciones son atributos, que seran mejor o peores en función de lo bien que codifiquen la relación con $Y$. Formalmente, cada nuevo atributo debe ser una función $A_i(X_1,\ldots,X_n)$ que tome valores reales, para luego poderlos utilizar en una regresión.
+
+Nosotros, hemos codificado los atributos mediante lenguaje karva. Este lenguaje, nos permite definir operaciones complejas mediante arboles. Cada nodo del arbol que no es hoja corresponde a una operación que toma como variables sus hijos. Luego las hojas són las variables o constantes con las que se hacen las operaciones. No entraremos en mucho más detalle en este lenguaje ya que tenemos las diapositivas cómo referencia. Más adelante explicaremos algunos cambios que hemos hecho. Cada gen será uno de estos arboles (atributos). Esto nos permite definir cromosomas cómo un set de genes, lo cual un cromosoma será un set de atributos junto a las operaciones biológicas (mutación, transposiciones y recombinaciones). Las funciones, variables y constantes las ponemos en correspondencia con enteros, de manera que las secuencias son de enteros, aunque para facilitar la lectura mostramos las funciones y no la secuencia de enteros.
+
+Como ejemplo, el gen \texttt{[+, Q, *, X1, X2, X3]} se lee por niveles (de izquierda a derecha) y codifica el atributo $A(X)=Q(X_1)+X_2X_3$:
+
+\begin{center}
+\begin{minipage}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[level distance=0.9cm, sibling distance=1.6cm,
+    every node/.style={circle, draw, inner sep=2pt, minimum size=0.6cm}]
+\node {$+$}
+    child {node {$Q$} child {node {$X_1$}}}
+    child {node {$*$} child {node {$X_2$}} child {node {$X_3$}}};
+\end{tikzpicture}
+\end{minipage}
+\begin{minipage}{0.4\textwidth}
+\centering
+\[ A(X_1,X_2,X_3) = Q(X_1) + X_2\cdot X_3 \] = \sqrt{|X_1|}+X_2\cdot X_3
+\end{minipage}
+\end{center}
+
+Definimos un \textbf{individuo} como un cromosoma de $m$ genes, cada uno de ellos con una cabeza de longitud $h$ (que admite funciones y terminales) y una cola de longitud $2(h-1)+1$ (sólo terminales), lo que garantiza que cualquier secuencia se pueda leer como un árbol válido. Así, un individuo es un vector de $m$ atributos $(A_1,\ldots,A_m)$, y evaluarlo sobre los datos devuelve una matriz de nuevas variables. En nuestros experimentos hemos usado $h=12$, $m\in\{1,2,3,4\}$ y una población de 200 individuos evolucionada durante 500 generaciones. Para evitar desbordamientos, las evaluaciones se recortan al intervalo $[-10^6,10^6]$.
+
+\section{Sesgo y entrenamiento}
+
+Para analizar cómo de bien codifican nuestros atributos la relación con la variable target $Y$, utilizaremos la regresión más simple que existe; la lineal. Entonces, utilizaremos la siguiente asunción para definir nuestros sesgos:
+
+\begin{center}
+    \textit{Combinaciones lineales de $(X_1,\ldots,X_n)$ NO aportarán información nueva a nuestra regresión.}
+\end{center}
+
+Notemos que las combinaciones lineales son muy sencillas y dificilmente capturan información nueva. ¿Cómo hemos llevado a cabo este sesgo? Para tender a funciones más complejas no lineales hemos hecho tres cosas:
+\begin{enumerate}
+    \item Introducir una amplia variedad de funciones no lineales a nuestro lenguaje karva. Entre ellas destacamos, la huevera $H(x,y) = \sin(x)\cos(y)$, la ReLU, el paraboloide, la Gaussiana, min y max, entre otras. Dejamos las gráficas de las funciones utilizadas en \ref{fig:nolin}
+    \item Modificar las probabilidades con mayores pesos a funciones no lineales.
+    \item Considerar la linealidad cómo un ``virus'' que mata a los individuos.
+\end{enumerate}
+
+\begin{figure}[h]
+    \label{fig:nolin}
+    \centering
+    \includegraphics[width=0.78\textwidth]{funciones_no_lineales.png}
+    \caption{Funciones del lenguaje karva (aridad 1 o 2). Las funciones no lineales reciben el doble de probabilidad que $+$ y $-$ al generar un gen.}
+\end{figure}
+
+El \textbf{score} de un individuo se calcula así: evaluamos sus genes sobre los datos de entrenamiento, ajustamos una regresión lineal $Y\sim(A_1,\ldots,A_m)$ \emph{utilizando únicamente los atributos aprendidos} (nunca las $X_i$), y medimos el coeficiente de determinación $R^2$. Es importante mencionar que el hecho de no utilizar las $X_i$ para el score, es para no camuflar la capacidad de los nuevos atributos con las variables $X_i$.
+
+Entonces, el proceso de aprendizaje consiste en evolucionar una población con las operaciones genéticas con los sesgos mencionados. El punto 1 y 2 se aplican automáticamente al modificar las probabilidades y definir nuestro set de funciones. Para aplicar la 3 en cada generación se morían los individuos lineales y nacían nuevos. Además, hemos introducido un parámetro elitista, que hacía que sólo sobreviviera y evolucionara un percentil de la población con el mejor score; los individuous muertos los sustituíamos por aleatorios para no extinguir evuntualmente la población.
+
+\section{Análisis de resultados}
+
+Para cada dataset hemos repetido el experimento con 5 muestras (particiones train/test distintas, 80\%/20\%), aprendiendo un cromosoma en cada una. En cada experimento, ibamos aumentando el número de genes que podía tener un cromosoma. Una vez aprendido, comparamos dos regresiones lineales según el número de variables originales $X_i$ utilizadas: sólo con las $X_i$ (azul) o con las $X_i$ más los atributos aprendidos (naranja). En el eje $x$ se cuenta el total de variables usadas, así que el punto naranja más a la izquierda usa únicamente los atributos aprendidos. La línea discontinua es la regresión con todas las $X_i$, y el área sombreada es la desviación entre muestras.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.82\textwidth]{Diabetes1attr.png}
+    \includegraphics[width=0.82\textwidth]{Diabetes4attr.png}
+    \caption{Diabetes. Superior: un único atributo aprendido ($m=1$). Inferior: cuatro atributos ($m=4$). Izquierda: train; derecha: test. Ambos con una población de 200 individuos y 500 generaciones.}
+\end{figure}
+
+En Diabetes (Figura 2), un solo atributo aprendido alcanza un $R^2\approx 0.47$ en train y $\approx 0.42$ en test, frente a $\approx 0.03$ de usar una única variable original, y se acerca mucho al modelo con todas las variables ($0.53$ y $0.46$). Con $m=4$ los atributos aprendidos ya igualan al modelo base en test y la mejora al añadir variables originales es prácticamente nula. Es decir, los atributos aprendidos concentran casi toda la información predictiva de las $X_i$. Esto se ve también en que se necesitan unas 7--9 variables originales para llegar al mismo nivel. Por otra parte, la dispersión en test es grande (sobre todo con $m=1$), por lo que las diferencias a partir de 6 variables no son significativas.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.82\textwidth]{California4attr.png}
+    \caption{California con $m=4$ atributos aprendidos. Aprendido con una población de 200 individuos y 500 generaciones.}
+\end{figure}
+
+En California (Figura 3) el comportamiento es más débil: los atributos aprendidos mejoran ligeramente el train ($0.537$ frente a $0.529$), pero en test no superan al modelo base ($0.458$ frente a $0.459$), con una dispersión que lo hace indistinguible.
+
+
+Em el apendice dejamos gráficas de los individuos aprendidos.
+
+\section{Conclusiones}
+
+    La mayor parte del trabajo ha consistido en definir codificado atributos como genes en lenguaje karva y las operaciones con los sesgos mencionados. Una vez definido correctamente esto, hemos evolucionado con selección elitista, sesgando la búsqueda hacia funciones no lineales y eliminando a los individuos lineales. Los resultados han sido bastante interesantes.
+
+    Cuando realizamos experimentos previos menos sofisticaddos, observamos que podíamos estar ante un sobreajuste para la regresión. Esto sucede cuando no observamos una mejora en el test e incluso un empeoramiento; debido a que nos ajustamos demasiado al train y ante el mínimo ruido el modelo falla. Por eso, decidimos analizar el comportamiento con menos variables y utilizar sólo los individuos para el score. Ya que si no podemos mejorar el test, intentar definir atributos más robustos que con menos variables codifiquemos lo mismo.
+
+    En California no hemos observado mejora en test respecto al modelo base, lo que sugiere sobreajuste o una relación que la regresión lineal sobre estos atributos no capta. Sin embargo si que observamos que la complejidad de los atributos permite adaptarse mejor al train.
+    
+    En Diabetes encontramos resultados más interesantes. Uno o cuatro atributos aprendidos igualan casi el rendimiento de la regresión con todas las variables originales, y superan ampliamente a un número equivalente de variables $X_i$. Además aumentar el número de atributos de 1 a 4 ofrece una mejora marginal frente a la varianza entre muestras. Es decir, si utilizamos una sola variable obtenemos practimente los mismos resultados que con todas las variables originales, aunque es más sensible al ruido provocando estas varianzas. Sin embargo, si aumentamos el número de atributos, aunque no mejoraremos debido al sobreajuste, si que definimos una mayor robustez, eliminando la sensibilidad ante el ruido.
+
+    Por lo tanto, aunque no podemos mejorar mucho los tests debido al sobreajuste. Esta codificación y evolución si que muestra la capacidad de llegar a nuevos atributos menos sensibles al ruido, y que con menos podemos expresar más, y así tal vez ayudar a modelos más complejos.
+
+\appendix
+\section{Individuos aprendidos}
+Añadimos algunos ejemplos de individuos aprendidos para aquellos que estén interesados. Los resultados de todos los podremos encontrar en GitHub.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.25\linewidth]{Diabetes1attr_Cromo.png}
+    \caption{Individuo para dataset Diabetes con individuo de un único gen}
+    \label{fig:placeholder}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{Diabetes4attr_Cromo.png}
+    \caption{Individuo para dataset Diabetes con individuo de un cuatro genes}
+    \label{fig:placeholder}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{California4attr_Cromo.png}
+    \caption{Individuo para dataset California con individuo de un cuatro genes}
+    \label{fig:placeholder}
+\end{figure}
+
+\end{document}

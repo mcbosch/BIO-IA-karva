@@ -7,20 +7,23 @@ import networkx as nx
 # `aplicar` no llegaba a definirse. Ahora se importa dentro de `gen.evaluar`.
 
 HPFUNCION = {
-            "+": 2,       
-            "-": 2,      
-            "*": 2,      
-            "/": 2,      
-            "Q": 1,      
+            "+": 2,        # 0
+            "-": 2,      # 1
+            "*": 2,      # 2
+            "/": 2,      # 3
+            "Q": 1,      # 4
             # "L": 1,      
-            "ReLU": 1,   
-            "H": 2,         
-            "P": 2,         
-            "Max": 2,       
-            "Min": 2,
-            "Gauss": 2,
-            "R": 2,       
+            "ReLU": 1,   # 5
+            "H": 2,      # 6   
+            "P": 2,      # 7   
+            "Max": 2,    # 8   
+            "Min": 2,    # 9
+            "Gauss": 2,  # 10
+            "R": 2,      # 11
             }
+CONDITIONS = {
+    5: [4, 7, 5]
+}
 FUNCIONES_DEFECTO = tuple(HPFUNCION)
 CONSTANTES_DEFECTO = (1.0, 2.0, 0.5, np.pi)
 
@@ -81,13 +84,31 @@ class gen:
         # Añadimos posibles funciones a la cabeza de cada gen.
         # Definir una proporcion de funciones no lineale
         lineal = True
-        while lineal:
+        maxsteps = 1000
+        k = 0
+        while lineal and k < maxsteps:
             w = np.ones(self.n_simb)
             w[2:self.n_f] = self.peso_nl
             p = w / w.sum()
+            # DEFINIMOS HEAD
+            for i in np.arange(self.h):
+                if i == 0:
+                    c[i] = rng.choice(np.arange(self.n_simb), p=p, size=1)[0]
+                else:
+                    c[i] = rng.choice(np.arange(self.n_simb), p=p, size=1)[0]
+                    k2 = 0
+                    while c[i] in CONDITIONS.get(c[i-1],[]) and k2 < maxsteps:
+                        c[i] = rng.choice(np.arange(self.n_simb), p=p, size=1)[0]
+                        k2 +=1
+                    if k2 >= maxsteps:
+                        raise TimeoutError("\033[1;31mMAX STEPS REACHED -- aleatorio\033[0m")                    
+
             c[np.arange(self.h)] = rng.choice(np.arange(self.n_simb), p=p, size=self.h)
             self.karva = c
             lineal = self.es_lineal()
+            k+=1
+        if k >= maxsteps:
+            raise TimeoutError("\033[1;31mMAX STEPS REACHED -- aleatorio\033[0m")
         return c
     
     def adj(self):
@@ -152,11 +173,24 @@ class gen:
         Revisa que el gen con no sea lineal. Devuelve True en caso de que
         lo sea.
         """
+        # breakpoint()
+        int_const = self.n_f + self.n_vars
         if self.karva[0] >= self.n_f:
             return True
-        
-        for f in self.karva:
-            if 2<= f < self.n_f:
+
+        adj = self.adj()
+        all_const = True
+        hijos = adj.values()
+        for seth in hijos:
+            for i in seth:
+                if self.n_f <= self.karva[i] < int_const:
+                    all_const = False
+
+        if all_const:
+            return True
+
+        for f in adj.keys():
+            if 2<= self.karva[f] < self.n_f:
                 # Es una funcion no lineal:
                 return False
         return True
@@ -368,6 +402,19 @@ class Cromosoma:
         crom = cls(g0.n_vars, g0.h, len(genes), g0.funciones, g0.constantes)
         crom.sec_genes = genes
         return crom
+
+    def copy(self):
+        c = Cromosoma(self.n_vars,
+                      self.h,
+                      self.n_gen,
+                      funciones=self.funciones,
+                      constantes=self.constantes)
+
+        for i in range(self.n_gen):
+            c.sec_genes[i] = self.sec_genes[i].copy()
+
+        return c
+
 
     
 

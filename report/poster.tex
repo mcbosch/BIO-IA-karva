@@ -1,0 +1,148 @@
+% Poster de 1782 x 841 mm = tres A1 verticales (594 x 841 mm) pegados.
+% Arriba: tres columnas (una por A1). Abajo: resultados.
+\documentclass[30pt, margin=20mm, innermargin=12mm, blockverticalspace=10mm, colspace=12mm]{tikzposter}
+\geometry{paperwidth=1782mm, paperheight=841mm}
+% tikzposter calcula el area visible al cargar la clase: la recalculamos
+\makeatletter
+\setlength{\TP@visibletextwidth}{\textwidth-2\TP@innermargin}
+\setlength{\TP@visibletextheight}{\textheight-2\TP@innermargin}
+% Fuentes escaladas: el poster mide 1782 mm de ancho
+\renewcommand\small{\@setfontsize\small{27}{33}}
+\renewcommand\normalsize{\@setfontsize\normalsize{32}{39}}
+\renewcommand\large{\@setfontsize\large{38}{46}}
+\renewcommand\Large{\@setfontsize\Large{46}{56}}
+\renewcommand\LARGE{\@setfontsize\LARGE{54}{66}}
+\renewcommand\huge{\@setfontsize\huge{64}{78}}
+\renewcommand\Huge{\@setfontsize\Huge{72}{88}}
+\makeatother
+\normalsize
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{enumitem}
+
+\title{\textbf{Exploración de atributos mediante IA de inspiración biológica}}
+\author{Melcion Ciudad}
+\institute{Inteligencia Artificial de Inspiración Biológica}
+\date{Noviembre 2026}
+
+\usetheme{Default}
+\usecolorstyle[colorOne=blue!55, colorTwo=green!40, colorThree=blue!15]{Default}
+\useblockstyle{Default}
+\usetitlestyle[width=1600mm]{Default}
+\colorlet{blocktitlefgcolor}{black} % titulo de los bloques en negro
+
+\setlist[itemize]{leftmargin=1.2em, itemsep=0.2em}
+
+\begin{document}
+\maketitle
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% FILA SUPERIOR: 3 COLUMNAS %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{columns}
+\column{0.33}
+
+\block{Motivación}{
+    Queremos describir una variable $Y$ a partir de $(X_1,\ldots,X_n)$ mediante una función $(X_1,\ldots,X_n)\mapsto Y$. Pero las $X_i$ son finitas, ruidosas y no siempre codifican bien la relación.
+
+    \textbf{Pregunta:} ¿podemos \emph{aprender nuevos atributos} $A_i(X_1,\ldots,X_n)$ más robustos que las $X_i$?
+
+    No buscamos el mejor modelo, sino los mejores atributos. Datasets:
+    \begin{itemize}
+        \item \textbf{Diabetes}: índice glucémico en sangre (10 variables).
+        \item \textbf{California}: precio de la vivienda de un barrio.
+    \end{itemize}
+}
+
+\block{Codificación: lenguaje Karva}{
+    Cada \textbf{gen} es un árbol de operaciones (nodos internos: funciones; hojas: variables o constantes), codificado como secuencia de enteros leída por niveles.
+
+    \begin{center}
+    \begin{minipage}{0.45\linewidth}
+    \centering
+    \texttt{[+, Q, *, X1, X2, X3]}\\[2mm]
+    \begin{tikzpicture}[level distance=2.6cm, sibling distance=4.6cm,
+        every node/.style={circle, draw, inner sep=2pt, minimum size=1.8cm}]
+    \node {$+$}
+        child {node {$Q$} child {node {$X_1$}}}
+        child {node {$*$} child {node {$X_2$}} child {node {$X_3$}}};
+    \end{tikzpicture}
+    \end{minipage}
+    \begin{minipage}{0.45\linewidth}
+    \centering
+    $A = \sqrt{|X_1|} + X_2\cdot X_3$
+    \end{minipage}
+    \end{center}
+
+    Un \textbf{individuo} es un cromosoma de $m$ genes: un vector de atributos $(A_1,\ldots,A_m)$.
+    Cabeza de longitud $h=12$ y cola de longitud $2(h-1)+1$ garantizan secuencias siempre válidas.
+    Operadores genéticos: mutación, transposición y recombinaciones.
+}
+
+\column{0.34}
+
+\block{Sesgo: huir de la linealidad}{
+    \begin{center}
+    \textit{Las combinaciones lineales de $(X_1,\ldots,X_n)$ NO aportan información nueva a una regresión lineal.}
+    \end{center}
+    Para tender a atributos no lineales:
+    \begin{enumerate}[leftmargin=1.5em, itemsep=0.2em]
+        \item Amplio set de funciones no lineales: huevera $H(x,y)=\sin x\cos y$, ReLU, paraboloide, Gaussiana, Min, Max\ldots
+        \item Mayor probabilidad (peso $\times 2$) para las funciones no lineales.
+        \item La linealidad es un ``\emph{virus}'': los individuos lineales mueren y nacen otros nuevos.
+    \end{enumerate}
+    \begin{center}
+        \includegraphics[width=0.52\linewidth]{funciones_no_lineales.png}
+    \end{center}
+}
+
+\column{0.33}
+
+\block{Ejemplo real: gen aprendido en Diabetes}{
+    \begin{center}
+        \includegraphics[width=0.36\linewidth]{Diabetes1attr_Cromo.png}
+    \end{center}
+    Individuo de un único gen (rojo: funciones; azul: variables y constantes).
+}
+
+\block{Entrenamiento}{
+    \textbf{Score} = $R^2$ de una regresión lineal $Y\sim(A_1,\ldots,A_m)$ que usa \emph{solo} los atributos aprendidos, para no camuflar su capacidad con las $X_i$.
+
+    \textbf{Evolución:} 200 individuos, 500 generaciones, recombinación + mutación, sustitución de lineales y \textbf{elitismo} (solo evoluciona el percentil con mejor score; los demás se reemplazan por aleatorios).
+
+    \textbf{Evaluación:} 5 muestras por dataset (80\% train / 20\% test), con $m\in\{1,\ldots,4\}$ genes.
+}
+\end{columns}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%% FILA INFERIOR: RESULTADOS %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{columns}
+\column{0.44}
+\block{Resultados: Diabetes}{
+    \begin{center}
+        \includegraphics[width=0.46\linewidth]{Diabetes1attr.png}\hfill
+        \includegraphics[width=0.46\linewidth]{Diabetes4attr.png}
+    \end{center}
+    Un solo atributo da $R^2\approx0.47$ (train) y $0.42$ (test), frente a $\approx0.03$ de una variable original; con todas las $X_i$: $0.53$ y $0.46$. Con $m=4$ se iguala al modelo base en test, y hacen falta unas 7--9 variables originales para alcanzar lo mismo.
+}
+
+\column{0.28}
+\block{Resultados: California}{
+    \begin{center}
+        \includegraphics[width=0.92\linewidth]{California4attr.png}
+    \end{center}
+    Train: $0.537$ frente a $0.529$ (mejora ligera). Test: $0.458$ frente a $0.459$ (sin mejora).
+}
+
+\column{0.28}
+\block{Conclusiones}{
+    \begin{itemize}
+        \item El esfuerzo principal es la \textbf{codificación y los sesgos}: genes Karva, funciones no lineales y muerte de lineales.
+        \item En \textbf{Diabetes}, uno o cuatro atributos aprendidos igualan casi a todas las variables originales, con menos sensibilidad al ruido.
+        \item En \textbf{California} no hay mejora en test: sobreajuste, aunque la complejidad de los atributos se adapta mejor al train.
+        \item Con menos atributos expresamos lo mismo, lo que puede ayudar a modelos más complejos.
+    \end{itemize}
+}
+\end{columns}
+
+\end{document}

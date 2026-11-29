@@ -29,7 +29,7 @@ def eliminar_datos_antiguos(ruta):
     if os.path.isdir(ruta):
         shutil.rmtree(ruta)
 
-def best_pobl(poblacion, train, validation=None, p=20):
+def best_pobl(poblacion, train, validation=None, p=80):
     r"""
     Parametros
     ----------
@@ -43,11 +43,18 @@ def best_pobl(poblacion, train, validation=None, p=20):
             Sobre los que podemos sesgar mutaciones y recombinaciones.
         - scores : lista de los scores de cada individuo.
     """
+    # TODO : Bug 1 --> Al hacer el análisis con los mismos datos el score del train y test no coinciden:
+        # Enteoria guardamos como resulltados el mejor score de hacer una regresión y apuntamos el train y test.
+        # Como hemos guardado los datos con los que hemos hecho train y test en cada sample, 
+        # podemos repetir los experimentos para analizar más cosas. Sin embargo, al leer el cromosoma aprendido
+        # y analizar el train y test no coinciden con los que hemos obtenido
+    # TODO : Bug 2 --> Al hacerlo elitista el percentil mira el 20% de los peores y los considera los mejores 
+    # SOLVED: he cambiado de dirección el < px para decidir cuales de la elite mutan
     scores = []
     X, y = train
     for c in poblacion:
         Xc = c.evaluar(X)
-        datos = Xc # Solo utilizamos las variables aprendidas
+        datos = Xc # TODO Solo utilizamos las variables aprendidas
         try:
             with np.errstate(all="ignore"):
                 regresion = LinearRegression().fit(datos, y)
@@ -88,9 +95,9 @@ def ejecutar_experimento(setup, name_exp, data, rng,
     debemos 
     """
 
-    p_mut = 0.2 
-    p_recomb_s = 0.3; p_recomb_m = 0.1; p_recomb_c = 0.3
-    p_trans_r = 0.1
+    p_mut = 0.4 
+    p_recomb_s = 0.3; p_recomb_m = 0.3; p_recomb_c = 0.3
+    p_trans_r = 0
 
     n_samples = setup['n_samples']; n_attr = setup['n_attr']
     h = setup['h']
@@ -120,6 +127,11 @@ def ejecutar_experimento(setup, name_exp, data, rng,
 
 
     for sample in range(n_samples):
+        sys.stdout.flush()
+        sys.stdout.write(f'\r\033[1;32mExecuting sample {sample}\033[0m')
+
+        # the exact output you're looking for:
+
         mejor_cromosoma = None
         mejor_score = 0
         resultados = {'sample': sample, 
@@ -150,7 +162,7 @@ def ejecutar_experimento(setup, name_exp, data, rng,
 
         c_best, score, scores_best, px = best_pobl(poblacion0, train)
         if score >= mejor_score:
-            mejor_cromosoma = c_best
+            mejor_cromosoma = c_best.copy()
             mejor_score = score
 
         if elite:
@@ -162,7 +174,9 @@ def ejecutar_experimento(setup, name_exp, data, rng,
         while generacion < n_gener and len(poblacion0)>1:
             # Aplicamos operaciones genéticas sin competicion y
             # de manera aleatoria y sin elitismo
-
+            # perc = int(generacion/n_gener)
+            # sys.stdout.write("\n[%-20s] %d%%" % ('='*perc, 5*perc))
+            # sys.stdout.flush()
             # Recombinaciones simples
             recombinations = np.flatnonzero(
                 rng.random(len(poblacion0)) < p_recomb_s)
@@ -210,13 +224,13 @@ def ejecutar_experimento(setup, name_exp, data, rng,
                 c_gener, score_gener, scores_best, px = best_pobl(poblacion0, 
                                                                   train)               
             if score_gener > mejor_score:
-                mejor_cromosoma = c_gener
+                mejor_cromosoma = c_gener.copy()
                 mejor_score = score_gener
                 resultados['generacion'] = generacion
             
             if elite:
                 for i in range(len(poblacion0)):
-                    if scores_best[i] >= px:
+                    if scores_best[i] < px:
                         poblacion0[i].aleatorio(rng)
             generacion +=1
         
@@ -245,7 +259,7 @@ def ejecutar_experimento(setup, name_exp, data, rng,
 if __name__ == '__main__':
 
     # ====== SETUP ==============
-    ruta_experimentos = 'experimentos_setups/regresor1/' # Definir carpeta que queremos ejecutar
+    ruta_experimentos = 'experimentos_setups/just_cromosomes_2/' # Definir carpeta que queremos ejecutar
     folder = ruta_experimentos.split('/')[1]
     EXPERIMENTOS = load_experimentos(ruta_experimentos)
     # EXPERIMENTOS.pop(0)
@@ -258,7 +272,7 @@ if __name__ == '__main__':
 
     proporcion = 0.2
     samples = 5
-     # Ejecutamos para diabetes
+    # Ejecutamos para diabetes
     eliminar_datos_antiguos(f'experimentos/Diabetes/{folder}/')
     eliminar_datos_antiguos(f'experimentos/California/{folder}/')
 
